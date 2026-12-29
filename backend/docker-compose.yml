@@ -1,0 +1,32 @@
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: sparkdrop
+      POSTGRES_PASSWORD: sparkdrop
+      POSTGRES_DB: sparkdrop
+    ports: ["5432:5432"]
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sparkdrop"]
+      interval: 5s
+      retries: 10
+
+  migrate:
+    image: migrate/migrate:v4.17.1
+    depends_on:
+      db: { condition: service_healthy }
+    volumes: ["./migrations:/migrations"]
+    command: ["-path=/migrations", "-database=postgres://sparkdrop:sparkdrop@db:5432/sparkdrop?sslmode=disable", "up"]
+
+  api:
+    build: .
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://sparkdrop:sparkdrop@db:5432/sparkdrop?sslmode=disable
+    ports: ["8080:8080"]
+
+volumes:
+  pgdata:
